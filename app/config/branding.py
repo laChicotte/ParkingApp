@@ -7,7 +7,7 @@ from PIL import Image, ImageTk
 from app.config import paths
 
 APP_NAME = "UKAG Parking"
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.2.0"
 UNIVERSITY_NAME = "Université Kofi Annan de Guinée"
 SERVICE_NAME = "Gestion du parking universitaire"
 

@@ -1,8 +1,8 @@
-UKAG Parking 1.1.0 - Installation Windows 64 bits
+UKAG Parking 1.2.0 - Installation Windows 64 bits
 
 NOUVELLE INSTALLATION
 1. Installer XAMPP sur le poste, puis demarrer MySQL dans son panneau de controle.
-2. Executer UKAGParking-Setup-1.1.0-x64.exe et suivre l'assistant en francais.
+2. Executer UKAGParking-Setup-1.2.0-x64.exe et suivre l'assistant en francais.
 3. Lancer UKAG Parking depuis le menu Demarrer ou son raccourci.
 4. Au premier lancement, renseigner MySQL :
    Serveur : 127.0.0.1
@@ -13,16 +13,17 @@ NOUVELLE INSTALLATION
 5. Cliquer sur Verifier et enregistrer. La base absente et ses tables sont preparees.
 6. Si users est vide, creer le premier compte administrateur de UKAG Parking.
 
-MISE A JOUR DEPUIS LA VERSION 1.0.1
-La version 1.1.0 accepte les codes-barres de toute longueur (5, 6, 7, 8 chiffres...)
+MISE A JOUR DEPUIS LA VERSION 1.0.1 OU 1.1.0
+Depuis la version 1.1.0, UKAG Parking accepte les codes-barres de toute longueur (5, 6, 7, 8 chiffres...)
 et les enregistre sans zero en tete : 012345 devient 12345. Les codes et les photos
 existants doivent etre convertis une fois.
 1. Fermer UKAG Parking.
 2. Sauvegarder la base : phpMyAdmin (http://localhost/phpmyadmin), base parkingapp,
    onglet Exporter, methode Rapide, format SQL.
    Copier aussi le dossier %LOCALAPPDATA%\UKAG Parking\images ailleurs.
-3. Executer UKAGParking-Setup-1.1.0-x64.exe. La configuration MySQL, les photos et
-   les exports sont conserves.
+3. Executer UKAGParking-Setup-1.2.0-x64.exe. La configuration MySQL, les photos et
+   les exports sont conserves. Au premier lancement, la table historique recoit
+   une colonne pour les sorties regularisees ; les donnees existantes sont conservees.
 4. Menu Demarrer > UKAG Parking > Mettre a jour les codes-barres.
    La fenetre affiche les codes et photos a corriger. Taper OUI pour appliquer.
    Si elle affiche des BLOCAGES, rien n'est modifie : corriger chaque cas signale
@@ -33,6 +34,16 @@ existants doivent etre convertis une fois.
 5. Relancer UKAG Parking et tester un scan avec une ancienne et une nouvelle carte.
 Tant que l'etape 4 n'est pas faite, UKAG Parking affiche un avertissement au lancement.
 L'outil peut etre relance sans risque : s'il n'y a rien a faire, il le dit.
+Si l'outil a deja ete passe avec la 1.1.0, l'etape 4 annonce qu'il n'y a rien a faire.
+
+NOUVEAUTES 1.2.0
+- Vue Motos presentes ; un administrateur peut y enregistrer la sortie d'une moto
+  partie sans scan (marquee Sortie regularisee dans l'historique).
+- Historique filtrable par periode, sens et recherche.
+- Photo prise directement dans le formulaire d'ajout d'un usager.
+- Telephone guineen obligatoire (+224 suivi de 9 chiffres), prerempli dans les formulaires.
+  Les anciens numeros invalides restent affiches ; ils devront etre corriges a la
+  prochaine modification de la fiche.
 
 INFORMATIONS
 Python n'a pas besoin d'etre installe sur les postes destinataires.

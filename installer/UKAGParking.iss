@@ -1,7 +1,7 @@
 ; Compiler avec Inno Setup 6, apres scripts/build_windows.ps1.
 ; Garder le meme AppId : la nouvelle version s'installe par-dessus l'ancienne
 ; et conserve les donnees de %LOCALAPPDATA%\UKAG Parking.
-#define AppVersion "1.1.0"
+#define AppVersion "1.2.0"
 
 [Setup]
 AppId={{A6849886-5E90-436B-B8C3-E9E8771088F5}
