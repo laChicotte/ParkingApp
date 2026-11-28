@@ -7,7 +7,7 @@ import os
 os.environ['QT_QPA_PLATFORM_PLUGIN_PATH'] = ''
 
 from app.core.main_window import MainWindow
-from app.config import paths
+from app.config import branding, paths
 from app.database import Bdonnee
 from pymysql import MySQLError
 from app.config.installation import configure_database, create_first_admin
@@ -22,6 +22,7 @@ def avertir_codes_a_normaliser(database):
     outil = ("« Mettre à jour les codes-barres » dans le menu Démarrer > UKAG Parking"
              if paths.IS_FROZEN else "scripts\\normaliser_codes_barres.py")
     window = Tk()
+    branding.appliquer_icone(window)
     window.withdraw()
     messagebox.showwarning(
         "Codes-barres à mettre à jour",
@@ -34,6 +35,8 @@ def avertir_codes_a_normaliser(database):
 
 def main():
     """Fonction principale de l'application"""
+    # Avant toute fenêtre : la barre des tâches affiche alors le logo, pas Python.
+    branding.declarer_application_windows()
     # S'assurer que les répertoires existent
     paths.ensure_directories()
 

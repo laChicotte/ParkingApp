@@ -28,6 +28,8 @@ def prepare_database(config):
 
 def configure_database(parent=None, error=None):
     window = Toplevel(parent) if parent else Tk()
+    if not parent:
+        branding.appliquer_icone(window)
     window.title(f"Configuration MySQL — {branding.APP_NAME}")
     window.geometry("570x650")
     window.minsize(570, 650)
@@ -98,6 +100,7 @@ def create_first_admin(database):
     if database.recuperer(1):
         return True
     window = Tk()
+    branding.appliquer_icone(window)
     window.title(f"Premier administrateur — {branding.APP_NAME}")
     window.geometry("520x430")
     window.configure(bg=theme.Colors.BG_SECONDARY)

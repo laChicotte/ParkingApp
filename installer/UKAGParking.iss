@@ -39,10 +39,10 @@ Source: "..\dist\UKAGParking\*"; DestDir: "{app}"; Flags: ignoreversion recurses
 Source: "INSTALLATION-WINDOWS.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\UKAG Parking"; Filename: "{app}\UKAGParking.exe"
+Name: "{group}\UKAG Parking"; Filename: "{app}\UKAGParking.exe"; AppUserModelID: "UKAG.Parking"
 Name: "{group}\Mettre a jour les codes-barres"; Filename: "{app}\NormaliserCodes.exe"; Parameters: "--apply"
 Name: "{group}\Guide d'installation"; Filename: "{app}\INSTALLATION-WINDOWS.txt"
-Name: "{autodesktop}\UKAG Parking"; Filename: "{app}\UKAGParking.exe"; Tasks: desktopicon
+Name: "{autodesktop}\UKAG Parking"; Filename: "{app}\UKAGParking.exe"; AppUserModelID: "UKAG.Parking"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\UKAGParking.exe"; Description: "Lancer UKAG Parking (MySQL doit etre demarre dans XAMPP)"; Flags: nowait postinstall skipifsilent unchecked

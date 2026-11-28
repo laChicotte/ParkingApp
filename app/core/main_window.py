@@ -19,11 +19,10 @@ class MainWindow:
     """Fenêtre principale unique de l'application"""
     
     def __init__(self):
+        branding.declarer_application_windows()
         self.root = Tk()
         self.root.title(f"{branding.APP_NAME} — {branding.UNIVERSITY_NAME}")
-        self.window_icon = branding.load_logo(self.root, (48, 48))
-        if self.window_icon:
-            self.root.iconphoto(True, self.window_icon)
+        branding.appliquer_icone(self.root)
         self.root.geometry("1400x900")
         self.root.minsize(1100, 700)
         self.root.option_add("*Font", (theme.FONT_FAMILY, 11))
