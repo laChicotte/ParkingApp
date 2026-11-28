@@ -64,6 +64,8 @@ class MainWindow:
         # Menu Fichier
         file_menu = Menu(menubar, tearoff=0)
         menubar.add_cascade(label="Fichier", menu=file_menu)
+        file_menu.add_command(label="Configurer MySQL / XAMPP", command=self._configure_database)
+        file_menu.add_separator()
         file_menu.add_command(label="Quitter", command=self._on_closing)
         
         # Menu Navigation
@@ -83,6 +85,18 @@ class MainWindow:
         help_menu.add_separator()
         help_menu.add_command(label="À propos", command=self._show_about)
     
+    def _configure_database(self):
+        from app.config.installation import configure_database
+        from tkinter import messagebox
+        # Changer de base revient à changer toutes les données : réservé aux administrateurs.
+        if not has_permission("manage_users"):
+            messagebox.showwarning("Configuration MySQL",
+                                   "Connectez-vous avec un compte administrateur.", parent=self.root)
+            return
+        if configure_database(self.root):
+            messagebox.showinfo("Configuration enregistrée", "Relancez UKAG Parking pour utiliser cette connexion.", parent=self.root)
+            self.root.destroy()
+
     def _create_main_container(self):
         """Crée le conteneur principal avec navigation"""
         # Frame principal

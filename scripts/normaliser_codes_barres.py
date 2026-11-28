@@ -81,6 +81,7 @@ def afficher(plan, blocages):
 
 def sauvegarder(plan, dossier):
     """Garde la trace exacte de chaque changement, pour revenir en arrière si besoin."""
+    dossier.mkdir(parents=True, exist_ok=True)
     fichier = dossier / f"codes_barres_avant_migration_{datetime.now():%Y%m%d-%H%M%S}.csv"
     with fichier.open("w", newline="", encoding="utf-8-sig") as sortie:
         writer = csv.writer(sortie, delimiter=";")
@@ -161,6 +162,7 @@ def main():
     fichier = sauvegarder(plan, paths.EXPORTS_DIR)
     print(f"Sauvegarde des valeurs d'origine : {fichier}")
     appliquer(db, plan)
+    print("Base mise à jour et photos renommées. Vérification…")
 
     restants, _ = analyser(lire_owners(db), paths.IMAGES_DIR)
     if restants["changements"] or restants["photos"]:
@@ -170,5 +172,19 @@ def main():
     return 0
 
 
+def lancer():
+    """Dans l'exe, garder la fenêtre ouverte pour lire le résultat ou l'erreur."""
+    if not getattr(sys, "frozen", False):
+        return main()
+    try:
+        code = main()
+    except Exception as error:  # Afficher l'erreur au lieu de fermer la console.
+        # Un échec dans appliquer() annule la base et remet les photos.
+        print(f"\nERREUR : {error}\nSi « Base mise à jour » n'apparaît pas plus haut, rien n'a été modifié.")
+        code = 1
+    input("\nAppuyez sur Entrée pour fermer cette fenêtre.")
+    return code
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(lancer())

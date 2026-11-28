@@ -1,0 +1,61 @@
+UKAG Parking 1.1.0 - Installation Windows 64 bits
+
+NOUVELLE INSTALLATION
+1. Installer XAMPP sur le poste, puis demarrer MySQL dans son panneau de controle.
+2. Executer UKAGParking-Setup-1.1.0-x64.exe et suivre l'assistant en francais.
+3. Lancer UKAG Parking depuis le menu Demarrer ou son raccourci.
+4. Au premier lancement, renseigner MySQL :
+   Serveur : 127.0.0.1
+   Port : 3306 (adapter si XAMPP utilise un autre port)
+   Utilisateur : root (ou un compte MySQL dedie)
+   Mot de passe : celui de MySQL, souvent vide dans une installation XAMPP neuve
+   Base : parkingapp
+5. Cliquer sur Verifier et enregistrer. La base absente et ses tables sont preparees.
+6. Si users est vide, creer le premier compte administrateur de UKAG Parking.
+
+MISE A JOUR DEPUIS LA VERSION 1.0.1
+La version 1.1.0 accepte les codes-barres de toute longueur (5, 6, 7, 8 chiffres...)
+et les enregistre sans zero en tete : 012345 devient 12345. Les codes et les photos
+existants doivent etre convertis une fois.
+1. Fermer UKAG Parking.
+2. Sauvegarder la base : phpMyAdmin (http://localhost/phpmyadmin), base parkingapp,
+   onglet Exporter, methode Rapide, format SQL.
+   Copier aussi le dossier %LOCALAPPDATA%\UKAG Parking\images ailleurs.
+3. Executer UKAGParking-Setup-1.1.0-x64.exe. La configuration MySQL, les photos et
+   les exports sont conserves.
+4. Menu Demarrer > UKAG Parking > Mettre a jour les codes-barres.
+   La fenetre affiche les codes et photos a corriger. Taper OUI pour appliquer.
+   Si elle affiche des BLOCAGES, rien n'est modifie : corriger chaque cas signale
+   dans UKAG Parking (code invalide, code en double) ou dans le dossier images
+   (deux photos pour le meme usager), puis relancer.
+   Les valeurs d'origine sont gardees dans
+   %LOCALAPPDATA%\UKAG Parking\exports\codes_barres_avant_migration_*.csv
+5. Relancer UKAG Parking et tester un scan avec une ancienne et une nouvelle carte.
+Tant que l'etape 4 n'est pas faite, UKAG Parking affiche un avertissement au lancement.
+L'outil peut etre relance sans risque : s'il n'y a rien a faire, il le dit.
+
+INFORMATIONS
+Python n'a pas besoin d'etre installe sur les postes destinataires.
+L'installateur ne contient pas XAMPP, les donnees MySQL ni les photos personnelles.
+Chaque poste ayant son MySQL local dispose de donnees independantes.
+
+Donnees locales : %LOCALAPPDATA%\UKAG Parking
+  config\config.json : connexion MySQL propre au poste
+  images\ : photos des usagers (fichiers PNG nommes selon leur code-barres, ex. 12345.png)
+  exports\ : exports HTML et sauvegardes CSV des codes-barres
+  logs\application.log : erreurs de lancement
+
+Pour retrouver les photos actuelles sur un autre poste, copier les fichiers PNG
+vers %LOCALAPPDATA%\UKAG Parking\images, en conservant leurs noms, puis lancer
+Mettre a jour les codes-barres. Les images ne sont pas stockees dans le dump SQL.
+Le transfert de la base se fait separement avec phpMyAdmin. Ne pas reimporter le
+dump dans des tables deja remplies.
+
+La configuration MySQL peut etre modifiee via Fichier > Configurer MySQL / XAMPP
+(compte administrateur requis).
+Une mise a jour ou une desinstallation du programme conserve ces donnees locales.
+
+Recompilation (sur Windows 64 bits) :
+  .\.venv\Scripts\python.exe -m pip install -r requirements-build.txt
+  powershell -ExecutionPolicy Bypass -File scripts\build_windows.ps1 -Installer
+Un compilateur Inno Setup 6 est requis pour fabriquer l'installateur.

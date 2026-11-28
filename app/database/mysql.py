@@ -261,6 +261,18 @@ class Bdonnee:
                 f"sur {self.host}:{self.port} : {e}"
             ) from e
 
+    def compter_codes_a_normaliser(self):
+        """Nombre de codes encore enregistrés avec un zéro en tête ou des espaces."""
+        try:
+            with self._connecter() as conn:
+                with conn.cursor() as cursor:
+                    cursor.execute("SELECT COUNT(*) FROM owners WHERE code_barre LIKE '0%' "
+                                   "OR code_barre <> TRIM(code_barre)")
+                    return cursor.fetchone()[0]
+        except pymysql.MySQLError:
+            # Le contrôle ne doit jamais empêcher le démarrage.
+            return 0
+
     def rechercher_par_code_barre(self, code_barre, notify=True):
         self.last_error = ""
         code_barre = normaliser_code_barre(code_barre)
