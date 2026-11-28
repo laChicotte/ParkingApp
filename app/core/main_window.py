@@ -9,6 +9,7 @@ from app.config.permissions import has_permission
 from app.views.accueil_view import AccueilView
 from app.views.dashboard_view import DashboardView
 from app.views.historique_view import HistoriqueView
+from app.views.presents_view import PresentsView
 from app.views.owners_view import OwnersView
 from app.views.user_management_view import UserManagementView
 from app.views.connexion_dialog import ConnexionDialog
@@ -75,6 +76,7 @@ class MainWindow:
         nav_menu.add_command(label="Accueil", command=self.show_accueil)
         nav_menu.add_command(label="Tableau de bord", command=self.show_dashboard)
         nav_menu.add_command(label="Historique", command=self.show_historique)
+        nav_menu.add_command(label="Motos présentes", command=self.show_presents)
         nav_menu.add_command(label="Usagers et motos", command=self.show_owners)
         nav_menu.add_command(label="Comptes d'accès", command=self.show_users)
         
@@ -131,6 +133,7 @@ class MainWindow:
             ("Accueil", self.show_accueil),
             ("Tableau de bord", self.show_dashboard),
             ("Historique", self.show_historique),
+            ("Motos présentes", self.show_presents),
             ("Usagers et motos", self.show_owners),
             ("Comptes d'accès", self.show_users),
         ]
@@ -334,7 +337,8 @@ class MainWindow:
     def refresh_permissions(self):
         """Griser les actions interdites sans les retirer de la navigation."""
         restrictions = {"Tableau de bord": "view_dashboard", "Comptes d'accès": "manage_users",
-                        "Historique": "view_history", "Usagers et motos": "view_owners"}
+                        "Historique": "view_history", "Motos présentes": "view_history",
+                        "Usagers et motos": "view_owners"}
         for button in self.nav_buttons:
             label = button.cget("text")
             allowed = label not in restrictions or has_permission(restrictions[label])
@@ -377,6 +381,16 @@ class MainWindow:
         self._update_status("Vue: Historique")
         self._select_navigation("Historique")
     
+    def show_presents(self):
+        """Affiche les motos actuellement dans le parking"""
+        if not self._check_permission("view_history"):
+            return
+        self._clear_content(section_title="Motos présentes")
+        view = PresentsView(self.current_view_frame, self)
+        view.pack(fill="both", expand=True)
+        self._update_status("Vue: Motos présentes")
+        self._select_navigation("Motos présentes")
+
     def show_owners(self):
         """Affiche la gestion des motos"""
         if not self._check_permission("view_owners"):
@@ -547,13 +561,20 @@ class MainWindow:
         """Met à jour le message de statut"""
         self.status_label.config(text=message)
 
-    def show_notification(self, message, duration=3000):
-        """Confirmation non modale qui disparaît automatiquement."""
+    NOTIFICATION_COLORS = {"success": theme.Colors.SUCCESS, "warning": theme.Colors.WARNING,
+                           "error": theme.Colors.ERROR}
+
+    def show_notification(self, message, duration=3000, kind="success"):
+        """Message non modal qui disparaît seul ; un clic le ferme aussitôt."""
         self._hide_notification()
-        self._notification_frame = Frame(self.root, bg=theme.Colors.SUCCESS, padx=16, pady=12)
-        Label(self._notification_frame, text=message, bg=theme.Colors.SUCCESS, fg="white",
-              font=(theme.FONT_FAMILY, 11, "bold"), justify="left",
-              wraplength=min(420, max(200, self.root.winfo_width() - 80))).pack()
+        color = self.NOTIFICATION_COLORS.get(kind, theme.Colors.SUCCESS)
+        self._notification_frame = Frame(self.root, bg=color, padx=16, pady=12, cursor="hand2")
+        label = Label(self._notification_frame, text=message, bg=color, fg="white",
+                      font=(theme.FONT_FAMILY, 11, "bold"), justify="left", cursor="hand2",
+                      wraplength=min(420, max(200, self.root.winfo_width() - 80)))
+        label.pack()
+        for widget in (self._notification_frame, label):
+            widget.bind("<Button-1>", lambda event: self._hide_notification())
         self._notification_frame.place(relx=1, x=-24, y=70, anchor="ne")
         self._notification_frame.lift()
         self._notification_job = self.root.after(duration, self._hide_notification)

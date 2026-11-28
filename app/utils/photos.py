@@ -5,6 +5,7 @@ import tempfile
 
 from app.config import paths
 from app.utils.codes import normaliser_code_barre
+from app.utils.telephone import numero_national
 
 
 def checked_photo_path(path):
@@ -22,6 +23,9 @@ def photo_path(table, value):
     if table == 'owners':
         # La photo porte le code canonique : 12345.png, jamais 012345.png.
         key = normaliser_code_barre(key) or key
+    elif table == 'users':
+        # « +224 622 12 34 56 » et « 622123456 » désignent la même photo : 622123456.png.
+        key = numero_national(key) or key
     if any(char in key for char in '/\\:<>"|?*') or key in ('.', '..'):
         raise ValueError("Identifiant de photo invalide.")
     return checked_photo_path(paths.IMAGES_DIR / f'{key}.png')

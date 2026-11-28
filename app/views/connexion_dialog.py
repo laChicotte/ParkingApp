@@ -59,7 +59,7 @@ class ConnexionDialog:
 
     def me_connecter(self):
         username = self.user_entry.get().strip()
-        password = self.password_entry.get().strip()
+        password = self.password_entry.get()
         self.user_field.set_error("")
         self.password_field.set_error("")
         self.error_label.pack_forget()

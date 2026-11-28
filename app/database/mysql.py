@@ -34,7 +34,7 @@ class Bdonnee:
             for key in required:
                 if not isinstance(config[key], str) or (key != "password" and not config[key].strip()):
                     raise ValueError(f"Le paramètre MySQL {key} doit être une chaîne valide.")
-            
+
             self.host = config["host"]
             self.user = config["user"]
             self.password = config["password"]
@@ -42,7 +42,7 @@ class Bdonnee:
             self.port = int(config.get("port", 3306))
             if not 1 <= self.port <= 65535:
                 raise ValueError("Le port MySQL doit être compris entre 1 et 65535.")
-        
+
         except FileNotFoundError:
             raise FileNotFoundError(f"Configuration MySQL introuvable : {paths.CONFIG_FILE}") from None
 
@@ -55,17 +55,17 @@ class Bdonnee:
     def _connecter(self):
         """Crée une connexion MySQL/MariaDB à partir de la configuration locale."""
         return pymysql.connect(
-            host=self.host, 
-            user=self.user, 
-            password=self.password, 
-            database=self.db_name, 
+            host=self.host,
+            user=self.user,
+            password=self.password,
+            database=self.db_name,
             port=self.port,
             charset="utf8mb4",
             connect_timeout=5,
             read_timeout=10,
             write_timeout=10
         )
-    
+
     def ajouter(self, indice_table, donnees, notify=True):
         self.last_error = ""
         try:
@@ -182,8 +182,8 @@ class Bdonnee:
         # Les comptes et les propriétaires peuvent partager le même nom de fichier.
         cursor.execute("""SELECT 1 FROM owners
                           WHERE TRIM(code_barre) = %s
-                          UNION ALL SELECT 1 FROM users WHERE TRIM(telephone) = %s LIMIT 1""",
-                       (path.stem, path.stem))
+                          UNION ALL SELECT 1 FROM users WHERE TRIM(telephone) IN (%s, %s) LIMIT 1""",
+                       (path.stem, path.stem, "+224" + path.stem))
         return cursor.fetchone() is not None
 
     def _finish_photo(self, photo, referenced):
@@ -250,9 +250,18 @@ class Bdonnee:
                             owner_id INT NOT NULL,
                             etat VARCHAR(255) NOT NULL,
                             heure TIME NOT NULL,
+                            regularise_par VARCHAR(255) NULL DEFAULT NULL,
                             FOREIGN KEY (owner_id) REFERENCES owners(id) ON DELETE CASCADE
                         )
                     """)
+                    # Bases créées avant la 1.1 : ajouter la colonne sans toucher aux données.
+                    cursor.execute("""
+                        SELECT COUNT(*) FROM information_schema.COLUMNS
+                        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'historique'
+                          AND COLUMN_NAME = 'regularise_par'
+                    """)
+                    if not cursor.fetchone()[0]:
+                        cursor.execute("ALTER TABLE historique ADD COLUMN regularise_par VARCHAR(255) NULL DEFAULT NULL")
                 conn.commit()
         except pymysql.MySQLError as e:
             # Une initialisation échouée doit interrompre le démarrage.
@@ -292,12 +301,18 @@ class Bdonnee:
                 messagebox.showerror("Erreur", self.last_error)
             return None
 
-    def ajouter_historique(self, date, owner_id, etat, heure):
-        """Enregistre un passage en alternant entrée et sortie pour chaque moto."""
+    def ajouter_historique(self, date, owner_id, etat, heure, regularise_par=None):
+        """Enregistre un passage en alternant entrée et sortie pour chaque moto.
+
+        regularise_par : compte qui enregistre à la main la sortie d'une moto
+        partie sans scan. Le passage reste une sortie ordinaire pour l'alternance.
+        """
         self.last_error = ""
         try:
             if etat not in ("Entrée", "Sortie"):
                 raise ValueError("Le mouvement doit être une entrée ou une sortie.")
+            if regularise_par is not None and (etat != "Sortie" or not str(regularise_par).strip()):
+                raise ValueError("Seule une sortie peut être régularisée, par un compte identifié.")
             # Les vues affichent des dates françaises et des heures comme 14h20min.
             # MySQL attend des valeurs DATE et TIME, contrairement à SQLite.
             if isinstance(date, str):
@@ -308,6 +323,11 @@ class Bdonnee:
             if isinstance(heure, str):
                 heure = datetime.strptime(heure, "%Hh%Mmin").time() if "h" in heure else datetime.strptime(heure, "%H:%M:%S").time()
             query = "INSERT INTO historique (date, owner_id, etat, heure) VALUES (%s, %s, %s, %s)"
+            params = (date, owner_id, etat, heure)
+            if regularise_par is not None:
+                query = ("INSERT INTO historique (date, owner_id, etat, heure, regularise_par) "
+                         "VALUES (%s, %s, %s, %s, %s)")
+                params += (str(regularise_par).strip(),)
 
             with self._connecter() as conn:
                 conn.begin()
@@ -337,7 +357,7 @@ class Bdonnee:
                     if self.last_error:
                         conn.rollback()
                         return False
-                    cursor.execute(query, (date, owner_id, etat, heure))
+                    cursor.execute(query, params)
                 conn.commit()
             return True
         except (pymysql.MySQLError, ValueError) as e:
@@ -347,24 +367,24 @@ class Bdonnee:
     def recuperer_historique(self):
         try:
             query = """
-                SELECT 
-                    h.id AS historique_id, 
-                    h.date, 
-                    h.etat, 
-                    h.heure, 
-                    o.nom, 
-                    o.prenom, 
-                    o.matricule, 
-                    o.marque, 
-                    o.immatriculation, 
-                    o.telephone, 
-                    o.code_barre, 
+                SELECT
+                    h.id AS historique_id,
+                    h.date,
+                    h.etat,
+                    h.heure,
+                    o.nom,
+                    o.prenom,
+                    o.matricule,
+                    o.marque,
+                    o.immatriculation,
+                    o.telephone,
+                    o.code_barre,
                     o.couleur
-                FROM 
+                FROM
                     historique h
-                INNER JOIN 
+                INNER JOIN
                     owners o ON h.owner_id = o.id
-                ORDER BY 
+                ORDER BY
                     h.date DESC
             """
 
@@ -375,6 +395,87 @@ class Bdonnee:
             return rows
         except pymysql.MySQLError as e:
             messagebox.showerror("Erreur", f"Erreur lors de la récupération de l'historique : {e}")
+            return []
+
+    # Colonnes de recherche libre, communes à l'historique et aux motos présentes.
+    COLONNES_RECHERCHE = ("o.nom", "o.prenom", "o.matricule", "o.telephone", "o.immatriculation", "o.code_barre")
+
+    @classmethod
+    def _filtre_texte(cls, texte):
+        """Conditions AND (un mot = au moins une colonne) et paramètres associés."""
+        conditions, params = [], []
+        for word in str(texte or "").split():
+            pattern = "%" + word.replace("=", "==").replace("%", "=%").replace("_", "=_") + "%"
+            code = normaliser_code_barre(word)
+            conditions.append("(" + " OR ".join(
+                f"LOWER({column}) LIKE LOWER(%s) ESCAPE '='" for column in cls.COLONNES_RECHERCHE) + ")")
+            params.extend(f"%{code}%" if code and column == "o.code_barre" else pattern
+                          for column in cls.COLONNES_RECHERCHE)
+        return conditions, params
+
+    def rechercher_historique(self, date_debut=None, date_fin=None, etat=None, texte="", limite=1000):
+        """Passages filtrés, du plus récent au plus ancien.
+
+        Retourne (lignes, tronqué) : tronqué vaut True si d'autres passages
+        correspondent au-delà de la limite.
+        """
+        self.last_error = ""
+        conditions, params = self._filtre_texte(texte)
+        if date_debut is not None:
+            conditions.append("h.date >= %s")
+            params.append(date_debut)
+        if date_fin is not None:
+            conditions.append("h.date <= %s")
+            params.append(date_fin)
+        if etat in ("Entrée", "Sortie"):
+            conditions.append("h.etat = %s")
+            params.append(etat)
+        query = """
+            SELECT h.id AS historique_id, h.date, h.etat, h.heure, h.regularise_par,
+                   o.id AS owner_id, o.nom, o.prenom, o.matricule, o.marque, o.immatriculation,
+                   o.telephone, o.code_barre, o.couleur, o.statut
+            FROM historique h
+            INNER JOIN owners o ON h.owner_id = o.id
+        """
+        if conditions:
+            query += " WHERE " + " AND ".join(conditions)
+        # Une ligne de plus que la limite indique qu'il en reste d'autres.
+        query += " ORDER BY h.date DESC, h.heure DESC, h.id DESC LIMIT %s"
+        params.append(int(limite) + 1)
+        try:
+            with self._connecter() as conn:
+                with conn.cursor(pymysql.cursors.DictCursor) as cursor:
+                    cursor.execute(query, tuple(params))
+                    rows = list(cursor.fetchall())
+            return rows[:limite], len(rows) > limite
+        except pymysql.MySQLError as e:
+            self.last_error = f"Historique indisponible : {e}"
+            return [], False
+
+    def motos_presentes(self, texte=""):
+        """Motos dont le dernier passage est une entrée, la plus anciennement entrée d'abord."""
+        self.last_error = ""
+        conditions, params = self._filtre_texte(texte)
+        # Même règle que ajouter_historique : le dernier passage est celui d'id le plus élevé.
+        query = """
+            SELECT o.id AS owner_id, o.nom, o.prenom, o.matricule, o.marque, o.immatriculation,
+                   o.telephone, o.code_barre, o.couleur, o.statut, h.date, h.heure
+            FROM owners o
+            INNER JOIN historique h ON h.id = (
+                SELECT MAX(h2.id) FROM historique h2 WHERE h2.owner_id = o.id
+            )
+            WHERE h.etat = 'Entrée'
+        """
+        if conditions:
+            query += " AND " + " AND ".join(conditions)
+        query += " ORDER BY h.date, h.heure, o.nom, o.prenom"
+        try:
+            with self._connecter() as conn:
+                with conn.cursor(pymysql.cursors.DictCursor) as cursor:
+                    cursor.execute(query, tuple(params))
+                    return list(cursor.fetchall())
+        except pymysql.MySQLError as e:
+            self.last_error = f"Liste des motos présentes indisponible : {e}"
             return []
 
     def mettre_a_jour_sortie(self, heure_sortie, code_barre):
@@ -409,7 +510,7 @@ class Bdonnee:
     def count_owners_by_statut(self):
         """Compte le nombre de propriétaires par statut."""
         query = """
-            SELECT statut, COUNT(*) 
+            SELECT statut, COUNT(*)
             FROM owners
             GROUP BY statut
         """
@@ -423,7 +524,7 @@ class Bdonnee:
     def count_history_by_type(self):
         """Compte le nombre d'entrées dans l'historique par type d'état."""
         query = """
-            SELECT etat, COUNT(*) 
+            SELECT etat, COUNT(*)
             FROM historique
             GROUP BY etat
         """
@@ -437,7 +538,7 @@ class Bdonnee:
     def get_global_stats(self):
         """Retourne les statistiques globales sur les propriétaires."""
         query = """
-            SELECT 
+            SELECT
                 SUM(CASE WHEN statut = 'Etudiant' THEN 1 ELSE 0 END) AS etudiants,
                 SUM(CASE WHEN statut = 'Enseignant' THEN 1 ELSE 0 END) AS enseignants,
                 SUM(CASE WHEN statut = 'Personnel' THEN 1 ELSE 0 END) AS administratif,
@@ -454,14 +555,14 @@ class Bdonnee:
             "Administratif": int(result[2] or 0),
             # "motards": result[3] or 0
         }
-    
+
     def get_tab_values(self):
         """Retourne les statistiques globales sur les propriétaires."""
         query = """
-            SELECT 
+            SELECT
                 SUM(CASE WHEN etat = 'Entrée' THEN 1 ELSE 0 END) AS etudiants,
                 SUM(CASE WHEN etat = 'Sortie' THEN 1 ELSE 0 END) AS enseignants
-            FROM historique 
+            FROM historique
             WHERE date = %s
         """
         with self._connecter() as conn:
@@ -513,8 +614,8 @@ class Bdonnee:
         today = datetime.now().date()
 
         query = """
-            SELECT DATE(date), COUNT(*) 
-            FROM historique 
+            SELECT DATE(date), COUNT(*)
+            FROM historique
             WHERE DATE(date) >= DATE_SUB(CURDATE(), INTERVAL 30 DAY)
             GROUP BY DATE(date)
             ORDER BY DATE(date) DESC;
@@ -543,7 +644,7 @@ class Bdonnee:
                 with conn.cursor() as cursor:
                     query = """
                         SELECT code_barre = %s, immatriculation = %s
-                        FROM owners 
+                        FROM owners
                         WHERE (code_barre = %s OR immatriculation = %s)
                     """
                     params = (code_barre, immatriculation, code_barre, immatriculation)
@@ -567,6 +668,24 @@ class Bdonnee:
 
 
 
+    def nom_utilisateur_pris(self, username, exclude_id=None):
+        """True si un autre compte porte déjà ce nom (sans tenir compte de la casse)."""
+        query = "SELECT id FROM users WHERE LOWER(username) = LOWER(%s)"
+        params = [username]
+        if exclude_id is not None:
+            query += " AND id <> %s"
+            params.append(exclude_id)
+        with self._connecter() as conn:
+            with conn.cursor() as cursor:
+                cursor.execute(query + " LIMIT 1", tuple(params))
+                return cursor.fetchone() is not None
+
+    def compter_administrateurs(self):
+        with self._connecter() as conn:
+            with conn.cursor() as cursor:
+                cursor.execute("SELECT COUNT(*) FROM users WHERE role >= 1")
+                return int(cursor.fetchone()[0])
+
     def get_user(self, username, notify=True):
         """Récupère un utilisateur à partir de son username."""
         self.last_error = ""
@@ -576,7 +695,7 @@ class Bdonnee:
                     query = "SELECT * FROM users WHERE username = %s LIMIT 1"
                     cursor.execute(query, (username,))
                     row = cursor.fetchone()
-                    
+
                     return row if row else None
         except pymysql.MySQLError as e:
             self.last_error = f"Erreur lors de la recherche : {e}"

@@ -31,52 +31,53 @@ def today(n):
         return str(presently.strftime('%d-%m-%Y'))
 
 
-def capture_with_preview(image_name):
-    cap = cv2.VideoCapture(0)  # Ouvre la webcam (0 = première caméra)
+TITRE_WEBCAM = "Webcam - Espace pour capturer, Q ou Echap pour annuler"
 
+
+def capturer_photo():
+    """Ouvre la webcam et retourne la photo en PNG (octets), sans rien écrire sur le disque.
+
+    Retourne None si la capture est annulée ou impossible. L'appelant décide
+    quand enregistrer la photo, par exemple seulement après l'enregistrement en base.
+    """
+    cap = cv2.VideoCapture(0)  # Première caméra
     if not cap.isOpened():
-        messagebox.showerror("Erreur : Impossible d'accéder à la webcam.")
-        return
-
-    # Assurez-vous que le dossier 'images' existe
-    from app.config import paths
-    paths.IMAGES_DIR.mkdir(parents=True, exist_ok=True)
-
-    while True:
-        # Lire les images de la webcam
-        ret, frame = cap.read()
-        if not ret:
-            messagebox.showerror("Photo error", "Impossible de lancer la WebCam")
-            break
-
-        # Afficher l'image en direct dans une fenêtre
-        cv2.imshow("Webcam - Appuyez sur espace pour capturer ou 'Q' pour quitter", frame)
-
-        # Gérer les entrées clavier
-        key = cv2.waitKey(1) & 0xFF
-        if key == ord(' '):  # Appuyez sur 'C' pour capturer une photo
-
-            resized_frame = cv2.resize(frame, (722, 712))
-            # Chemin de sauvegarde dans le sous-dossier 'images'
-            from app.config import paths
-            image_path = paths.get_image_save_path(f"{image_name}.png")
-            file_path = str(image_path)
-
-            # Enregistrer l'image
-            # cv2.imwrite(file_path, frame)
-            from app.utils.photos import save_photo_atomic
-            try:
-                encoded, content = cv2.imencode('.png', resized_frame)
+        messagebox.showerror("Webcam", "Impossible d'accéder à la webcam.")
+        return None
+    try:
+        while True:
+            ret, frame = cap.read()
+            if not ret:
+                messagebox.showerror("Webcam", "Impossible de lire l'image de la webcam.")
+                return None
+            cv2.imshow(TITRE_WEBCAM, frame)
+            key = cv2.waitKey(1) & 0xFF
+            if key == ord(' '):
+                encoded, content = cv2.imencode('.png', cv2.resize(frame, (722, 712)))
                 if not encoded:
-                    raise OSError("Impossible de préparer la nouvelle photo.")
-                save_photo_atomic(image_path, content.tobytes())
-            except (OSError, ValueError) as error:
-                messagebox.showerror("Photo non enregistrée", str(error))
-                break
-            messagebox.showinfo("Succès", "DPhoto capturée et sauvegardée sous : {}".format(file_path))
-            break
-        elif key == ord('q') or key == ord('Q'):  # Appuyez sur 'Q' pour quitter
-            messagebox.showinfo("Annulé", "Aucune photo n'a été prise")
-            break
-    cap.release()
-    cv2.destroyAllWindows()
+                    messagebox.showerror("Webcam", "Impossible de préparer la photo.")
+                    return None
+                return content.tobytes()
+            if key in (ord('q'), ord('Q'), 27):
+                return None
+            # Fenêtre fermée avec la croix : même effet qu'une annulation.
+            if cv2.getWindowProperty(TITRE_WEBCAM, cv2.WND_PROP_VISIBLE) < 1:
+                return None
+    finally:
+        cap.release()
+        cv2.destroyAllWindows()
+
+
+def capture_with_preview(image_name):
+    """Prendre une photo et remplacer celle de l'usager. Retourne True si enregistrée.
+
+    Lève OSError ou ValueError si l'écriture échoue ; l'ancienne photo est alors conservée.
+    """
+    content = capturer_photo()
+    if content is None:
+        return False
+    from app.config import paths
+    from app.utils.photos import save_photo_atomic
+    paths.IMAGES_DIR.mkdir(parents=True, exist_ok=True)
+    save_photo_atomic(paths.get_image_save_path(f"{image_name}.png"), content)
+    return True
