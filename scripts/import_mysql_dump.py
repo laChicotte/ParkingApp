@@ -98,6 +98,19 @@ def read_dump(path):
         ids = [row[0] for row in rows]
         if len(ids) != len(set(ids)):
             raise ValueError(f"Identifiants dupliqués dans {table}.")
+    # Enregistrer les codes-barres sous leur forme canonique, sans zéro en tête.
+    from app.utils.codes import normaliser_code_barre
+    code_index = SCHEMA['owners'].index('code_barre')
+    normalized, seen = [], {}
+    for row in data['owners']:
+        code = normaliser_code_barre(row[code_index])
+        if code is None:
+            raise ValueError(f"Code-barres invalide pour l'usager {row[0]} : {row[code_index]!r}.")
+        if code in seen:
+            raise ValueError(f"Code-barres {code} en double après retrait des zéros : usagers {seen[code]} et {row[0]}.")
+        seen[code] = row[0]
+        normalized.append(row[:code_index] + (code,) + row[code_index + 1:])
+    data['owners'] = normalized
     owners = {row[0] for row in data['owners']}
     if any(row[2] not in owners for row in data['historique']):
         raise ValueError("Des historiques référencent un propriétaire absent du dump.")

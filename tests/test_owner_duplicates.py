@@ -18,7 +18,7 @@ class OwnerDuplicateTests(unittest.TestCase):
         self.addCleanup(self.storage.close)
         self.storage.execute("CREATE TABLE owners (id INTEGER PRIMARY KEY, code_barre TEXT COLLATE NOCASE, immatriculation TEXT COLLATE NOCASE)")
         self.storage.executemany("INSERT INTO owners VALUES (?, ?, ?)",
-                                 [(1, '005315', 'RG 123 AD'), (2, '005316', 'RG 456 AD')])
+                                 [(1, '5315', 'RG 123 AD'), (2, '5316', 'RG 456 AD')])
         self.database = Bdonnee.__new__(Bdonnee)
         connection = MagicMock()
         cursor = connection.cursor.return_value.__enter__.return_value
@@ -67,7 +67,8 @@ class OwnerDuplicateTests(unittest.TestCase):
             database.verifier_existence.side_effect = self.database.verifier_existence
             database.modifier.return_value = True
             OwnersView._save_owner(view, values, 1, dialog)
-            database.verifier_existence.assert_called_once_with('005315', 'RG 123 AD', exclude_id=1)
+            # Le formulaire envoie le code sans les zéros saisis.
+            database.verifier_existence.assert_called_once_with('5315', 'RG 123 AD', exclude_id=1)
             database.modifier.assert_called_once()
             dialog.destroy.assert_called_once()
 

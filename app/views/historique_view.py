@@ -7,6 +7,7 @@ from PIL import Image, ImageTk
 from app.database import Bdonnee
 from app.config import theme, paths
 from app.config.permissions import has_permission, requires_permission
+from app.utils.codes import normaliser_code_barre
 
 
 class HistoriqueView(Frame):
@@ -154,7 +155,7 @@ class HistoriqueView(Frame):
             self.tree.insert("", "end", values=(
                 ligne['date'],
                 prenom_nom,
-                str(ligne['code_barre']).zfill(6),
+                ligne['code_barre'],
                 ligne['telephone'],
                 ligne['marque'],
                 ligne['immatriculation'],
@@ -186,7 +187,8 @@ class HistoriqueView(Frame):
         
         # Charger l'image
         try:
-            code = str(values[2]).zfill(6)  # S'assurer que le code a 6 chiffres
+            # Le tableau Tk peut rendre le code sous forme d'entier.
+            code = normaliser_code_barre(values[2]) or str(values[2])
             image_path = paths.get_image_path(f"{code}.png")
             if image_path.exists():
                 img = Image.open(str(image_path))

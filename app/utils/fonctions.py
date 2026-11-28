@@ -31,27 +31,6 @@ def today(n):
         return str(presently.strftime('%d-%m-%Y'))
 
 
-def convertir_caracteres_en_chiffres(code):
-    # Dictionnaire de correspondance entre les caractères spéciaux et les chiffres
-    try:
-        int(code)
-        return str(code).zfill(6)
-    except:
-        mapping = {
-            'à': '0', '&': '1', 'é': '2', '"': '3', "'": '4', '(': '5',
-            '-': '6', 'è': '7', '_': '8', 'ç': '9'
-        }
-
-        # Convertir chaque caractère de la chaîne
-        chiffres = ""
-        for char in code:
-            if char in mapping:
-                chiffres += mapping[char]  # Remplacer par le chiffre correspondant
-            else:
-                chiffres += char  # Garder le caractère original s'il n'est pas dans le mapping
-        return chiffres
-
-
 def capture_with_preview(image_name):
     cap = cv2.VideoCapture(0)  # Ouvre la webcam (0 = première caméra)
 
@@ -75,7 +54,6 @@ def capture_with_preview(image_name):
 
         # Gérer les entrées clavier
         key = cv2.waitKey(1) & 0xFF
-        image_name = str(image_name).zfill(6)
         if key == ord(' '):  # Appuyez sur 'C' pour capturer une photo
 
             resized_frame = cv2.resize(frame, (722, 712))

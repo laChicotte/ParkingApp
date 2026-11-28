@@ -4,6 +4,7 @@ import shutil
 import tempfile
 
 from app.config import paths
+from app.utils.codes import normaliser_code_barre
 
 
 def checked_photo_path(path):
@@ -19,7 +20,8 @@ def photo_path(table, value):
         return None
     key = str(value).strip()
     if table == 'owners':
-        key = key.zfill(6)
+        # La photo porte le code canonique : 12345.png, jamais 012345.png.
+        key = normaliser_code_barre(key) or key
     if any(char in key for char in '/\\:<>"|?*') or key in ('.', '..'):
         raise ValueError("Identifiant de photo invalide.")
     return checked_photo_path(paths.IMAGES_DIR / f'{key}.png')

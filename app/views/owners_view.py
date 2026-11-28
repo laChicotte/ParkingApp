@@ -10,7 +10,8 @@ from app.components.modern_form import configure_dialog, report_form_error
 from app.config import theme, paths, branding
 from app.config.permissions import has_permission, requires_permission
 from html import escape
-from app.utils.fonctions import convertir_caracteres_en_chiffres, capture_with_preview
+from app.utils.fonctions import capture_with_preview
+from app.utils.codes import normaliser_code_barre
 import webbrowser
 import os
 from concurrent.futures import ThreadPoolExecutor
@@ -214,7 +215,7 @@ class OwnersView(Frame):
                 owner['nom'],
                 owner['prenom'],
                 owner['telephone'],
-                str(owner['code_barre']).zfill(6),
+                owner['code_barre'],
                 owner['marque'],
                 owner['immatriculation'],
                 owner['couleur'],
@@ -247,7 +248,8 @@ class OwnersView(Frame):
         
         # Charger l'image
         try:
-            code = str(values[3]).zfill(6)  # S'assurer que le code a 6 chiffres
+            # Le tableau Tk peut rendre le code sous forme d'entier.
+            code = normaliser_code_barre(values[3]) or str(values[3])
             image_path = paths.get_image_path(f"{code}.png")
             # Utiliser le chemin relatif depuis le projet
             path = str(image_path)
@@ -387,7 +389,7 @@ class OwnersView(Frame):
                 owner['nom'],
                 owner['prenom'],
                 owner['telephone'],
-                str(owner['code_barre']).zfill(6),
+                owner['code_barre'],
                 owner['marque'],
                 owner['immatriculation'],
                 owner['couleur'],
@@ -412,7 +414,10 @@ class OwnersView(Frame):
             return
         
         values = self.tree.item(selected[0])["values"]
-        code = values[3]
+        code = normaliser_code_barre(values[3])
+        if code is None:
+            messagebox.showwarning("Photo impossible", "Le code-barres de cet usager est invalide. Corrigez-le d'abord.")
+            return
         capture_with_preview(code)
         self.on_select(None)
     
@@ -543,7 +548,11 @@ class OwnersView(Frame):
         except Exception as error:
             report_form_error(dialog, f"Enregistrement impossible : {error}")
             return
-        code_barre = convertir_caracteres_en_chiffres(values["code_barre"])
+        code_barre = normaliser_code_barre(values["code_barre"])
+        if code_barre is None:
+            report_form_error(dialog, "Vérifiez les champs signalés.",
+                              {"code_barre": "Chiffres uniquement, et pas seulement des zéros."})
+            return
         
         if owner_id:
             # Modification

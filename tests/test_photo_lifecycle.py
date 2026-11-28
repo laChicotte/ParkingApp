@@ -31,10 +31,10 @@ class PhotoLifecycleTests(unittest.TestCase):
         self.cursor = self.connection.cursor.return_value.__enter__.return_value
         self.db._connecter = MagicMock()
         self.db._connecter.return_value.__enter__.return_value = self.connection
-        self.old = self.images / '005315.png'
-        self.new = self.images / '005316.png'
+        self.old = self.images / '5315.png'
+        self.new = self.images / '5316.png'
         self.old.write_bytes(b'original photo')
-        self.cursor.fetchone.side_effect = [('005315',), None]
+        self.cursor.fetchone.side_effect = [('5315',), None]
 
     def test_owner_deletion_removes_photo_after_commit(self):
         self.connection.commit.side_effect = lambda: self.assertTrue(self.old.exists())
@@ -55,7 +55,7 @@ class PhotoLifecycleTests(unittest.TestCase):
         self.assertEqual(self.old.read_bytes(), b'original photo')
 
     def test_photo_still_referenced_by_another_record_is_preserved(self):
-        self.cursor.fetchone.side_effect = [('005315',), (1,)]
+        self.cursor.fetchone.side_effect = [('5315',), (1,)]
         self.assertTrue(self.db.supprimer(2, 1))
         self.assertTrue(self.old.exists())
 
@@ -65,13 +65,13 @@ class PhotoLifecycleTests(unittest.TestCase):
         self.assertEqual(self.new.read_bytes(), b'original photo')
 
     def test_phone_change_moves_account_photo(self):
-        self.cursor.fetchone.side_effect = [('005315',), None]
+        self.cursor.fetchone.side_effect = [('5315',), None]
         self.assertTrue(self.db.modifier(1, 1, {'telephone': '628123456'}, notify=False))
         self.assertFalse(self.old.exists())
         self.assertEqual((self.images / '628123456.png').read_bytes(), b'original photo')
 
     def test_shared_photo_is_copied_for_new_identifier(self):
-        self.cursor.fetchone.side_effect = [('005315',), (1,)]
+        self.cursor.fetchone.side_effect = [('5315',), (1,)]
         self.assertTrue(self.db.modifier(2, 1, {'code_barre': '005316'}, notify=False))
         self.assertTrue(self.old.exists())
         self.assertEqual(self.new.read_bytes(), self.old.read_bytes())
@@ -132,8 +132,6 @@ class PhotoLifecycleTests(unittest.TestCase):
     def test_shared_reference_query_checks_owners_and_accounts(self):
         storage = sqlite3.connect(':memory:')
         self.addCleanup(storage.close)
-        storage.create_function('CHAR_LENGTH', 1, len)
-        storage.create_function('LPAD', 3, lambda value, width, char: value.rjust(width, char))
         storage.execute('CREATE TABLE owners (code_barre TEXT)')
         storage.execute('CREATE TABLE users (telephone TEXT)')
         cursor = MagicMock()
@@ -144,7 +142,7 @@ class PhotoLifecycleTests(unittest.TestCase):
         storage.execute("INSERT INTO owners VALUES ('5315')")
         self.assertTrue(self.db._photo_referenced(cursor, self.old))
         storage.execute('DELETE FROM owners')
-        storage.execute("INSERT INTO users VALUES ('005315')")
+        storage.execute("INSERT INTO users VALUES ('5315')")
         self.assertTrue(self.db._photo_referenced(cursor, self.old))
 
 

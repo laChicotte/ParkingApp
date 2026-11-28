@@ -4,6 +4,19 @@ from tkinter import messagebox
 from datetime import datetime, timedelta
 from app.config import paths
 from app.utils.photos import PhotoChange, photo_path
+from app.utils.codes import normaliser_code_barre
+
+# Position de code_barre dans une ligne owners passée à ajouter (sans l'id).
+OWNER_CODE_INDEX = 6
+OWNER_COLUMNS = 9
+
+
+def code_barre_valide(valeur):
+    """Forme canonique du code, ou ValueError avant tout envoi en base."""
+    code = normaliser_code_barre(valeur)
+    if code is None:
+        raise ValueError("Code-barres invalide : il doit contenir uniquement des chiffres, sans être nul.")
+    return code
 
 class Bdonnee:
     def __init__(self):
@@ -57,6 +70,9 @@ class Bdonnee:
         self.last_error = ""
         try:
             table_name = self.tables[indice_table]
+            if table_name == "owners" and len(donnees) == OWNER_COLUMNS:
+                donnees = list(donnees)
+                donnees[OWNER_CODE_INDEX] = code_barre_valide(donnees[OWNER_CODE_INDEX])
             placeholders = ", ".join(["%s"] * len(donnees))
             query = f"INSERT INTO {table_name} VALUES (NULL, {placeholders})"
 
@@ -65,7 +81,7 @@ class Bdonnee:
                     cursor.execute(query, donnees)
                 conn.commit()
             return True
-        except pymysql.MySQLError as e:
+        except (pymysql.MySQLError, ValueError) as e:
             self.last_error = f"Erreur lors de l'ajout : {e}"
             if notify:
                 messagebox.showerror("Erreur", self.last_error)
@@ -79,6 +95,9 @@ class Bdonnee:
         committed = False
         try:
             table_name = self.tables[indice_table]
+            if table_name == "owners" and "code_barre" in nouvelles_valeurs:
+                nouvelles_valeurs = {**nouvelles_valeurs,
+                                     "code_barre": code_barre_valide(nouvelles_valeurs["code_barre"])}
             colonnes_str = ", ".join(f"{col} = %s" for col in nouvelles_valeurs.keys())
             valeurs = list(nouvelles_valeurs.values())
 
@@ -162,8 +181,7 @@ class Bdonnee:
             return False
         # Les comptes et les propriétaires peuvent partager le même nom de fichier.
         cursor.execute("""SELECT 1 FROM owners
-                          WHERE (CASE WHEN CHAR_LENGTH(TRIM(code_barre)) < 6
-                                 THEN LPAD(TRIM(code_barre), 6, '0') ELSE TRIM(code_barre) END) = %s
+                          WHERE TRIM(code_barre) = %s
                           UNION ALL SELECT 1 FROM users WHERE TRIM(telephone) = %s LIMIT 1""",
                        (path.stem, path.stem))
         return cursor.fetchone() is not None
@@ -245,6 +263,10 @@ class Bdonnee:
 
     def rechercher_par_code_barre(self, code_barre, notify=True):
         self.last_error = ""
+        code_barre = normaliser_code_barre(code_barre)
+        if code_barre is None:
+            self.last_error = "Code-barres invalide."
+            return None
         try:
             with self._connecter() as conn:
                 with conn.cursor(pymysql.cursors.DictCursor) as cursor:
@@ -345,6 +367,7 @@ class Bdonnee:
 
     def mettre_a_jour_sortie(self, heure_sortie, code_barre):
         """Met à jour l'heure de sortie pour la dernière entrée avec ce code-barre."""
+        code_barre = normaliser_code_barre(code_barre) or code_barre
         try:
             query = """
                 UPDATE historique
@@ -502,6 +525,7 @@ class Bdonnee:
 
     def verifier_existence(self, code_barre, immatriculation, exclude_id=None):
         """Cherche les doublons, hors de l'usager modifié si son ID est fourni."""
+        code_barre = normaliser_code_barre(code_barre) or str(code_barre).strip()
         try:
             with self._connecter() as conn:
                 with conn.cursor() as cursor:
@@ -558,9 +582,12 @@ class Bdonnee:
         for word in str(param).split():
             # Les caractères saisis restent littéraux, même % et _.
             pattern = "%" + word.replace("=", "==").replace("%", "=%").replace("_", "=_") + "%"
+            # « 012345 » doit retrouver le code enregistré « 12345 ».
+            code = normaliser_code_barre(word)
+            code_pattern = "%" + code + "%" if code else pattern
             conditions.append("(" + " OR ".join(
                 f"LOWER({column}) LIKE LOWER(%s) ESCAPE '='" for column in columns) + ")")
-            params.extend([pattern] * len(columns))
+            params.extend(code_pattern if column == "code_barre" else pattern for column in columns)
         try:
             with self._connecter() as conn:
                 with conn.cursor(pymysql.cursors.DictCursor) as cursor:

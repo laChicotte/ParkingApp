@@ -6,7 +6,8 @@ from tkinter import ttk
 from PIL import Image, ImageTk, ImageOps
 from app.database import Bdonnee
 from app.config import settings, theme, paths
-from app.utils.fonctions import today, convertir_caracteres_en_chiffres
+from app.utils.fonctions import today
+from app.utils.codes import normaliser_code_barre
 from app.utils.sound import play_scan_sound
 from app.config.permissions import has_permission
 
@@ -177,8 +178,6 @@ class AccueilView(Frame):
     def _display_owner(self, owner):
         for key, variable in self.detail_values.items():
             value = owner.get(key)
-            if key == "code_barre" and value is not None:
-                value = str(value).zfill(6)
             variable.set(str(value) if value not in (None, "") else "—")
         self._fit_details()
 
@@ -259,8 +258,8 @@ class AccueilView(Frame):
             if not has_permission(permission):
                 self._show_feedback("Passage refusé : votre session n’est pas autorisée.", success=False)
                 return
-            converted_code = convertir_caracteres_en_chiffres(scanned_code.strip())
-            if not converted_code.isdigit():
+            converted_code = normaliser_code_barre(scanned_code)
+            if converted_code is None:
                 self._display_owner({})
                 self.set_photo("")
                 self._show_feedback("Passage refusé : code-barres invalide.", success=False)
